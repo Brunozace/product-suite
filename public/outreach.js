@@ -106,6 +106,19 @@ function accounts(t, service, live) {
     link("Manage accounts in Instantly", dashboard + "/accounts")
   );
 }
+const copyFields = ["subject", "body", "followSubject", "followBody"];
+function versions(t) {
+  const result = record(t.results?.["outreach-3"], {}) || {};
+  return [result, ...(Array.isArray(result.alternatives) ? result.alternatives : [])]
+    .filter(v => v && copyFields.every(k => typeof v[k] === "string" && v[k].trim()));
+}
+export function loadMailVersion(t, index) {
+  const draft = versions(t)[index];
+  if (!draft) return;
+  ["live-subject","live-body","follow-subject","follow-body"].forEach((id,i) => {
+    document.getElementById(id).value = draft[copyFields[i]];
+  });
+}
 function composer(t, service, live) {
   const draft = t.campaignId ? t : t.mailDraft || t;
   const recipients = t.verified || [];
@@ -136,9 +149,15 @@ function composer(t, service, live) {
     field("Follow-up subject", "follow-subject", draft.followSubject || "") +
     field("Follow-up message", "follow-body", draft.followBody || "", "area") +
     "</div></div>";
+  const choices = versions(t);
+  const generate = !service && !t.campaignId ? card("Draft your creator outreach",
+    field("Offer or details to emphasize (optional)", "mail-brief", "", "area") +
+    row(b("Write both emails with OpenAI", "liveop", "write", "primary")) +
+    (choices.length > 1 ? "<p>Preview a version below, then save your edits.</p>" +
+      row(...choices.map((_,i) => b(["Audience problem","Product idea","Sample invitation"][i] || "Version " + (i+1), "mailversion", i))) : "")) : "";
   const previous = t.results?.[service ? "clients-1" : "outreach-3"];
   return (
-    grid([
+    generate + grid([
       card(
         "Email preview",
         sender +
@@ -150,7 +169,7 @@ function composer(t, service, live) {
           e(footer(live.config)) +
           "</div>" +
           (!t.campaignId
-            ? row(b("Save edits", "savedraft"), run("Write again", "write"))
+            ? row(b("Save edits", "savedraft"), service ? run("Write again", "write") : "")
             : "<p>Edit the created sequence in Instantly.</p>"),
       ),
       card(
@@ -176,7 +195,7 @@ function composer(t, service, live) {
           run("Review test email", "test"),
       ),
     ]) +
-    (!t.campaignId
+    (service && !t.campaignId
       ? card(
           "Starter templates",
           row(...Object.keys(templates).map((k) => b(k, "usetemplate", k))),

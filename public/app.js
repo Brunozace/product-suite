@@ -44,7 +44,7 @@ import { productView, chapterText, kit, kitTabs } from "./product.js";
 import { campaignView, replyView } from "./campaign.js";
 import { planningView } from "./planning.js";
 import { studio, selectChapter, upgradeReader } from "./studio.js";
-import { outreachPage, useTemplate } from "./outreach.js";
+import { outreachPage, useTemplate, loadMailVersion } from "./outreach.js";
 import { serviceView, pkg, filesFor } from "./services.js";
 import {
   live,
@@ -772,7 +772,8 @@ async function liveAction(op, retry = "", pageIndex = null) {
   status.textContent = "Preparing the cost estimate for " + opNames[op] + "…";
   if (["outreach-3", "clients-1"].includes(p.step)) {
     p.title ||= live.tracks[p.track]?.title || p.track;
-    if (op === "write") p.notes = "Offer: " + p.title + "\nExisting subject and body: " + p.subject + "\n" + p.body;
+    if (op === "write" && p.step === "outreach-3") p.notes = val("mail-brief").trim() || p.title;
+    else if (op === "write") p.notes = "Offer: " + p.title + "\nExisting subject and body: " + p.subject + "\n" + p.body;
   }
   let q;
   try {
@@ -1137,6 +1138,9 @@ async function action(a, v, el) {
         );
       break;
     }
+    case "mailversion":
+      loadMailVersion(demo ? demoTrack(C) : live.tracks[C.t], j);
+      break;
     case "usetemplate":
       useTemplate(v);
       break;

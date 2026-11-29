@@ -242,6 +242,9 @@ def quote_job(p, t, cfg, keys):
     title = p.get("title") or t.get("title") or p["track"]
     desc = f"{provider} · {title}\n"
     model = t.get("models", {}).get(p["step"]) or cfg["model"]
+    creator_sequence = op == "write" and p["step"] == "outreach-3"
+    if creator_sequence and model == "fable":
+        model = DEFAULT_MODEL
     if op == "write" and model == "fable":
         desc = f"Fable · {title}\n"
     p["model"] = model
@@ -285,6 +288,26 @@ def quote_job(p, t, cfg, keys):
                                    "url","webUrl","productUrl","listingUrl","webVideoUrl","videoUrl") if hit.get(k)]
                         if details:
                             context += "\n" + site + ": " + " ".join(details)
+        if creator_sequence:
+            saved = t.get("results", {})
+            book = t.get("book", {})
+            context = json.dumps({
+                "product": title, "audience": t.get("buyer"), "offer": saved.get("build-6", "")[:2500],
+                "plan": saved.get("build-3", "")[:1500],
+                "finished_sample": str(book.get("units", {}).get("0", ""))[:700],
+            }, ensure_ascii=False)
+            p["instruction"] += (
+                " Draft three alternative versions of the same two-email creator partnership sequence. "
+                "Return version one in the four required top-level fields, and versions two and three "
+                "as a JSON array named alternatives, each with those same four fields. "
+                "Use three different angles: audience problem, product idea, permission to share a sample. "
+                "Day 0: short conversational subject, neutral greeting, two short plain-text paragraphs "
+                "connecting a specific audience need to this product, then one easy reply question. "
+                "Day 3: a shorter gentle reminder with a fresh detail and one reply invitation. "
+                "Use blank lines. Write for multiple creators. Do not claim to have reviewed an individual "
+                "creator, completed an audit or finished a product unless supported. No placeholders, "
+                "invented revenue, endorsements or guarantees. The app adds signature and opt-out."
+            )
         p["prompt"] = (
             f"Create the {p['track']} deliverable: {p['instruction']}. Title: {title}.\nBrief and source material:\n"
             + p["notes"]

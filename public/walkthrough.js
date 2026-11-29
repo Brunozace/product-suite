@@ -284,13 +284,20 @@ export function practice(C, op, p = {}, value = "") {
           `## ${offer}\nMade for ${buyer.toLowerCase()}. Follow ${t.book.titles.length} guided activities, starting with ${t.book.titles[0]}.\n\n## Try a sample\nReview the first activity together with @${t.voiceHandle}.`;
         complete(t, 6);
       } else if (id === "outreach-3") {
-        t.mailDraft = {
-          sender: t.mailDraft?.sender || sender,
-          subject: "A sample of " + offer,
-          body: `Would a sample of ${offer} be useful to your audience? I made it for ${buyer.toLowerCase()}.`,
-          followSubject: "Following up on the sample",
-          followBody: "Would you like to see the first activity?",
+        const first = {
+          subject: "A resource for your audience",
+          body: `Hi there,\n\nI’m working on ${offer} for ${buyer.toLowerCase()}. I’m curious whether this is a problem your audience brings up.\n\nWould a one-page outline be useful?`,
+          followSubject: "About that outline",
+          followBody: "Hi there,\n\nI can send the outline so you can judge the fit. Would you like a look?",
         };
+        const alternatives = [
+          {subject: "A product idea to run by you", body: `Hi there,\n\nI’m putting together ${offer}. Would you be open to taking a look at the idea for your audience?`,
+            followSubject: "The product idea", followBody: "Hi there,\n\nWould a quick overview help you decide whether the idea fits?"},
+          {subject: "Can I share a sample?", body: `Hi there,\n\nI’d like to share a short example from ${offer} for your feedback. Would that be useful?`,
+            followSubject: "A quick sample", followBody: "Hi there,\n\nHappy to send just one page for review. Interested?"},
+        ];
+        t.mailDraft = {...first, sender: t.mailDraft?.sender || sender};
+        t.results[id] = JSON.stringify({...first, alternatives});
       } else if (id === "launch-2") {
         const first = t.book?.titles[0] || "the first activity";
         const example = {

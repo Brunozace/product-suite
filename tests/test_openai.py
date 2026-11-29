@@ -29,6 +29,27 @@ class OpenAIWritingTests(unittest.TestCase):
             "instruction": "Write a plan.",
         }
 
+    def test_creator_sequence_uses_openai_and_saves_editable_versions(self):
+        self.ws.dispatch("config", {"model": "fable"})
+        fields = ("subject", "body", "followSubject", "followBody")
+        versions = [{k: f"{k} version {i}" for k in fields} for i in range(3)]
+        sequence = dict(versions[0], alternatives=versions[1:])
+        with patch("providers.send") as send:
+            send.side_effect = [
+                {"input_tokens": 250},
+                {"status": "completed", "output": [{"type": "message", "content": [
+                    {"type": "output_text", "text": json.dumps(sequence)}]}]},
+            ]
+            quote = self.ws.dispatch("quote", dict(self.job, step="outreach-3"))
+            self.ws.dispatch("run", {"ticket": quote["ticket"], "confirmed": True})
+            self.assertIn(DEFAULT_MODEL, quote["description"])
+            self.assertIn("OpenAI", quote["description"])
+            self.assertEqual(send.call_count, 2)
+        track = self.ws.db["tracks"]["Ebook"]
+        self.assertEqual(track["mailDraft"]["body"], versions[0]["body"])
+        self.assertEqual(json.loads(track["results"]["outreach-3"]), sequence)
+        self.assertFalse(track.get("campaignId"))
+
     def test_all_models_quote_and_generate(self):
         for model, rates in OPENAI_MODELS.items():
             with self.subTest(model=model), patch("providers.send") as send:

@@ -494,7 +494,7 @@ class Workspace:
                 p["instruction"] += (" Use the product details below. Distinguish planned material from finished "
                                      "deliverables and use the saved price when present. " + json.dumps(offer))
             if p["op"] == "write" and p["step"] in ("outreach-3", "clients-1"):
-                p["instruction"] += (" Return only JSON with four nonempty string fields subject, body, followSubject, followBody. "
+                p["instruction"] += (" Return a JSON object containing nonempty strings subject, body, followSubject and followBody. "
                                      "Use a neutral greeting. No fictitious recipient details, signature or address. "
                                      "This is a draft for review. The sender footer is appended separately.")
             if p["op"]=="coverStatus":
@@ -594,6 +594,13 @@ class Workspace:
                 draft = None
             require(isinstance(draft, dict) and all(isinstance(draft.get(k), str) and draft[k].strip()
                     for k in ("subject", "body", "followSubject", "followBody")), "Incomplete email draft. Your saved emails are unchanged.")
+            if p["step"] == "outreach-3":
+                alternatives = draft.get("alternatives")
+                require(isinstance(alternatives, list) and len(alternatives) == 2 and all(
+                    isinstance(version, dict) and all(isinstance(version.get(k), str) and version[k].strip()
+                    for k in ("subject", "body", "followSubject", "followBody")) for version in alternatives),
+                    "OpenAI returned an incomplete set of versions. Your previous draft is still available.")
+                output = json.dumps(draft, ensure_ascii=False)
             track["mailDraft"] = {**{k: draft[k] for k in ("subject","body","followSubject","followBody")}, "sender": p.get("sender", "")}
         if p["op"] not in ("discover", "cover", "coverStatus","pageArt","pageArtStatus"):
             if p["op"] == "write" and p["step"] == "build-5":
