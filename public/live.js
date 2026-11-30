@@ -178,6 +178,7 @@ export const opNames = {
   write: "Generate draft",
   robot: "Run research actor",
   verify: "Find verified email",
+  verifyListed: "Verify listed emails with Instantly",
   hidden: "Create hidden listing",
   publish: "Make visible",
   hide: "Hide listing",

@@ -122,7 +122,7 @@ function voice(t) {
 function contacts(t) {
   const research = t.research?.["outreach-0"];
   const checks = Object.values(t.checks || {});
-  const verified = new Set(checks.flatMap(check => check.verified || []).map(email => email.toLowerCase()));
+  const verified = new Set([...(t.verified || []), ...checks.flatMap(check => check.verified || [])].map(email => email.toLowerCase()));
   const checkedProfiles = new Map(checks.filter(c => linkedinProfile(c.source)).map(c => [linkedinProfile(c.source), c]));
   const profiles = rows(research, "Creators");
   const current = !research && t.creatorProfile ? [t.creatorProfile] : profiles;
@@ -133,9 +133,10 @@ function contacts(t) {
     const emails = listedEmails(profile);
     emails.forEach(email => listed.add(email));
     const name = profile.username ? "@" + profile.username : "Creator";
-    leads.push([e(name), e(emails.join(", ") || "—"), emails.length
-      ? emails.every(email => verified.has(email)) ? "Verified" : "Listed on profile"
-      : "No email listed"]);
+    for (const email of emails) {
+      leads.push([e(name), e(email), e(verified.has(email) ? "Verified" : t.addressChecks?.[email] || "Listed on profile")]);
+    }
+    if (!emails.length) leads.push([e(name), "—", "No email listed"]);
     const url = linkedinProfile(profile.linkedinUrl) || linkedinProfile(profile.externalUrl);
     if (url) candidates.set(url, name);
   }
@@ -149,7 +150,11 @@ function contacts(t) {
     leads.push([safe(check.source) ? link("Checked profile", check.source) : "Email check",
       e(check.verified?.join(", ") || "—"), e(check.result)]);
   }
+  const actionable = [...listed].filter(email => !verified.has(email) &&
+    (!t.addressChecks?.[email] || t.addressChecks[email] === "Pending"));
   return stats([[listed.size,"Listed emails"],[verified.size,"Verified emails"],[pending.length,"Profiles ready for lookup"]]) +
+    (actionable.length ? op(actionable.every(a => t.addressChecks?.[a] === "Pending") ? "Refresh verification" :
+      "Verify " + Math.min(actionable.length,25) + " listed emails", "verifyListed", true) : "") +
     card("Lead review", leads.length ? table(["Source","Address","Status"], leads) :
       "<p>Search for creators to bring their public business emails and LinkedIn profiles here automatically.</p>" + go("Find creators","outreach/0")) +
     '<details class="card"' + (pending.length ? " open" : "") + '><summary>Verify business emails with Apify</summary>' +

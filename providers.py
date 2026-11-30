@@ -40,6 +40,7 @@ READS = {
 PROVIDER = {
     "robot": "Apify",
     "verify": "Apify",
+    "verifyListed": "Instantly",
     "write": "OpenAI",
     "media": "Higgsfield",
     "mediaStatus": "Higgsfield",
@@ -340,6 +341,20 @@ def quote_job(p, t, cfg, keys):
             + " with a provider-enforced cap.\n"
             + json.dumps(p["input"], indent=2)
         )
+    elif op == "verifyListed":
+        research = t.get("research", {})
+        profiles = research.get("outreach-0", {}).get("Creators", {}).get("rows", [])
+        if "outreach-0" not in research and t.get("creatorProfile"):
+            profiles = [t["creatorProfile"]]
+        listed = {address.lower() for profile in profiles for field in ("businessEmail","publicEmail","biography")
+                  for address in re.findall(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", str(profile.get(field) or ""), re.I | re.ASCII)}
+        states = t.get("addressChecks", {})
+        p["addresses"] = sorted(a for a in listed if a not in t.get("verified", [])
+                                and states.get(a) in (None, "Pending"))[:25]
+        require(p["addresses"], "No listed addresses need verification.")
+        new = sum(a not in states for a in p["addresses"])
+        p["creditEstimate"] = new * 0.25
+        desc += "Check these addresses with Instantly. Only verified addresses qualify for outreach.\n" + "\n".join(p["addresses"])
     elif op == "verify":
         urls = list(dict.fromkeys(p["lookup"].split()))
         require(
@@ -602,6 +617,48 @@ def run_job(p, t, cfg, keys, persist):
     if op == "robot":
         t.update(actor=p["actor"], actorInput=p["actorInput"])
         return run_actor(call, p["actor"], p["input"], p["cost"], t, "runId", persist)
+    if op == "verifyListed":
+        states = t.setdefault("addressChecks", {})
+        for address in p["addresses"]:
+            previous = states.get(address)
+            if previous not in (None, "Pending") or address in t.get("verified", []):
+                continue
+            if previous == "Pending":
+                try:
+                    result = call("/email-verification/" + quote(address, safe=""))
+                except ProviderError as err:
+                    if err.status != 404:
+                        raise
+                    del states[address]
+                    persist()
+                    continue
+            else:
+                states[address] = "Pending"
+                persist()
+                try:
+                    result = call("/email-verification", "POST", {"email": address})
+                except ProviderError as err:
+                    if 400 <= err.status < 500:
+                        del states[address]
+                        persist()
+                    raise
+            require(str(result.get("email", "")).lower() == address, "Unexpected verification response. Refresh the check.")
+            status = result.get("verification_status")
+            catch = result.get("catch_all")
+            if status == "pending" or catch == "pending":
+                label = "Pending"
+            elif status == "invalid":
+                label = "Invalid"
+            elif catch is True or catch == "true":
+                label = "Catch-all"
+            elif status == "verified" and result.get("status") != "error" and catch in (None, False, "false"):
+                label = "Verified"
+                t["verified"] = sorted(set(t.get("verified", [])) | {address})
+            else:
+                label = "Unconfirmed"
+            states[address] = label
+            persist()
+        return {a: states.get(a, "Retry available") for a in p["addresses"]}
     if op == "verify":
         cache = t.setdefault("checks", {})
         pending = [url for url in p["profiles"] if url not in cache]

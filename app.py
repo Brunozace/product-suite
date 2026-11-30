@@ -520,7 +520,7 @@ class Workspace:
             return {
                 "ticket": ticket,
                 "description": description,
-                "price": f"USD {cost:.4f} reserved"
+                "price": f"Estimated {p['creditEstimate']:g} Instantly credits" if "creditEstimate" in p else f"USD {cost:.4f} reserved"
                 if cost
                 else "$0 additional API fee · your plan applies",
             }

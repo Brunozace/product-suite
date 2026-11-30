@@ -368,6 +368,7 @@ export function practice(C, op, p = {}, value = "") {
         throw Error("Enter a positive price.");
       t.price = Number(p.price);
       break;
+    case "verifyListed":
     case "verify":
       t.verified = [contact];
       t.checks = {

@@ -293,6 +293,30 @@ class WorkspaceTests(unittest.TestCase):
             self.execute(self.quote("verify", **inputs))
             self.assertEqual(calls.call_count, 3)
 
+    def test_direct_verification_uses_listed_addresses_and_resumes_pending(self):
+        self.key("Instantly")
+        track = {"notes":{}, "results":{}, "research":{"outreach-0":{"Creators":{"rows":[
+            {"businessEmail":"A@example.org","biography":"a@example.org b@example.org c@example.org"}]}}}}
+        self.ws.db["tracks"]["Ebook"] = track
+        with patch("providers.request", side_effect=[
+            {"email":"a@example.org","verification_status":"pending"},
+            {"email":"b@example.org","verification_status":"verified","catch_all":True},
+            {"email":"c@example.org","verification_status":"invalid"},
+            {"email":"a@example.org","verification_status":"verified","catch_all":False},
+        ]) as request:
+            first = self.quote("verifyListed",step="outreach-1")
+            self.assertIn("0.75 Instantly credits", first["price"])
+            self.execute(first)
+            self.assertFalse(track.get("verified"))
+            second = self.quote("verifyListed",step="outreach-1")
+            self.assertIn("0 Instantly credits", second["price"])
+            self.execute(second)
+            self.assertEqual(request.call_args.args[3], "GET")
+            self.assertEqual(track["verified"], ["a@example.org"])
+            self.assertEqual(track["addressChecks"]["b@example.org"], "Catch-all")
+            with self.assertRaisesRegex(ValueError,"No listed"):
+                self.quote("verifyListed",step="outreach-1")
+
     def test_activation_needs_verified_leads(self):
         self.key("Instantly")
         self.ws.db["tracks"]["Ebook"] = {"campaignId": "fixture"}
