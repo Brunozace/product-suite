@@ -797,7 +797,11 @@ async function liveAction(op, retry = "", pageIndex = null) {
         const result=await api("run", { ticket: q.ticket, confirmed: true });
         if(result.message) q.resultMessage=result.message;
       } catch (error) {
-        await refresh(); if(onOriginalStep()) render(); throw error;
+        await refresh(); if(onOriginalStep()) render();
+        if (op === "verifyListed" && error.message.includes("Instantly key did not work")) {
+          throw Error("Instantly denied email verification. In Settings, use an Instantly key with email_verifications:create and email_verifications:read.");
+        }
+        throw error;
       }
       await refresh();
       if (onOriginalStep()) render();

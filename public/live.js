@@ -82,6 +82,7 @@ export function keyFields(n, track, step) {
         ? link("Get an API key from Higgsfield", "https://open.higgsfield.ai") +
           '<p id="higgsfield-key-status" role="status">Paste the complete API key, then choose Save &amp; test. Leave it blank to test a saved connection.</p>'
         : link("Get a key", channels[n][1])) +
+      (n === "Instantly" ? "<p>Email verification needs email_verifications:create and email_verifications:read. The connection test checks inbox access.</p>" : "") +
       (n === "OpenAI" && step
         ? modelSelect(
             "step-model",
