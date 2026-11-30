@@ -211,7 +211,8 @@ function composer(t, service, live) {
 function tracker(t, service, live) {
   const old = record(t.results?.[service ? "clients-2" : "outreach-4"], {});
   const metrics = t.analytics || (Array.isArray(old) ? old[0] : old) || {};
-  const sender = inboxRows(t, service).find((a) => a.email === t.sender);
+  const address = t.campaignId ? t.sender : t.mailDraft?.sender || t.sender;
+  const sender = inboxRows(t, service).find((a) => a.email === address);
   const events = t.timeline || [];
   const goal = metrics.leads_count ?? null,
     contacted = metrics.contacted_count ?? null;
@@ -238,7 +239,9 @@ function tracker(t, service, live) {
         t.campaignStatus === "Sending"
           ? run("Pause sending", "pause")
           : run("Start sending", "activate", !!t.leadsAdded),
-      ) + progress,
+      ) + (!t.campaignId
+        ? row(b("Set up paused campaign", "step", service ? "clients/1" : "outreach/3"))
+        : "") + progress,
     ) +
     stats(
       [
@@ -273,7 +276,7 @@ function tracker(t, service, live) {
       ),
       card(
         "Sending inbox",
-        e(t.sender || "No campaign sender yet") +
+        e(address || "No sender selected") +
           "<p>" +
           e(t.senderUsage?.sent ?? "—") +
           " sent / " +
